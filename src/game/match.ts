@@ -95,6 +95,8 @@ export class Match {
   }
 
   get me() { return this.cfg.me ?? 0; }
+  /** detik sejak LUNCUR! (0 sebelum bertarung) */
+  get battleT() { return this.phase === "battle" || this.phase === "round" ? ROUND_T - this.timer : 0; }
   get authority() { return this.cfg.mode !== "online" || this.me === 0; }
   get humans() { return this.cfg.players.map((p, i) => (p.kind === "human" ? i : -1)).filter((i) => i >= 0); }
 

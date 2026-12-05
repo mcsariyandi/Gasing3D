@@ -414,54 +414,55 @@ function AimPanel({ m, hud, i, p, local }: { m: Match; hud: Hud; i: number; p: P
   );
 }
 
-/** tali peluncur: usap ke bawah secepat mungkin saat LUNCUR! */
-function LaunchPad({ m, hud, i, local }: { m: Match; hud: Hud; i: number; local?: boolean }) {
-  const st = useRef<{ y: number; t: number; id: number; h: number; samples: { y: number; t: number }[] } | null>(null);
-  const [drag, setDrag] = useState(0);
+/** peluncur: tekan & tahan untuk mengisi tenaga, lepas tepat saat LUNCUR! */
+const CHARGE_MS = 850;
+function LaunchPad({ m, hud, i }: { m: Match; hud: Hud; i: number; local?: boolean }) {
+  const start = useRef<number | null>(null);
+  const [charge, setCharge] = useState(0);
   const [done, setDone] = useState(false);
   const go = hud.phase === "battle";
-  const fire = (power: number) => { if (done) return; setDone(true); unlockAudio(); m.pull(i, power); };
-  const down = (e: RPE<HTMLDivElement>) => {
+  // animasi meter selama ditahan + lepas otomatis kalau ditahan terlalu lama setelah LUNCUR!
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      if (start.current == null) return;
+      setCharge(Math.min(1, (performance.now() - start.current) / CHARGE_MS));
+      if (m.phase === "battle" && m.battleT > 1.9) release();
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  const press = (e: RPE<HTMLDivElement>) => {
     if (done) return;
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    const h = window.innerHeight;
-    st.current = { y: e.clientY, t: performance.now(), id: e.pointerId, h, samples: [{ y: e.clientY, t: performance.now() }] };
+    unlockAudio(); sfx.click();
+    start.current = performance.now(); setCharge(0);
   };
-  const move = (e: RPE<HTMLDivElement>) => {
-    const s = st.current; if (!s || s.id !== e.pointerId) return;
-    const dir = local && i === 1 ? -1 : 1; // panel pemain 2 diputar 180°
-    const dy = (e.clientY - s.y) * dir;
-    const now = performance.now();
-    s.samples.push({ y: e.clientY, t: now }); if (s.samples.length > 8) s.samples.shift();
-    setDrag(Math.max(0, Math.min(1, dy / (s.h * 0.3))));
-    if (dy > s.h * 0.3) release(e);
-  };
-  const release = (e: RPE<HTMLDivElement>) => {
-    const s = st.current; if (!s || s.id !== e.pointerId) return;
-    st.current = null;
-    const dir = local && i === 1 ? -1 : 1;
-    const dy = (e.clientY - s.y) * dir;
-    setDrag(0);
-    if (dy < s.h * 0.08) return;
-    // kecepatan usapan (layar per detik) dari bagian akhir gerakan
-    const a = s.samples[0], b = s.samples[s.samples.length - 1];
-    const dt = Math.max(16, b.t - a.t) / 1000, v = (((b.y - a.y) * dir) / s.h) / dt;
-    const total = (dy / s.h) / Math.max(0.016, (performance.now() - s.t) / 1000);
-    const speed = Math.max(v, total);
-    const power = Math.max(0.3, Math.min(1, (speed - 0.4) / 2.0));
-    fire(power);
-  };
+  function release() {
+    if (start.current == null || done) return;
+    const c = Math.min(1, (performance.now() - start.current) / CHARGE_MS);
+    start.current = null;
+    // lepas terlambat setelah LUNCUR! sedikit mengurangi tenaga
+    const late = m.phase === "battle" ? m.battleT : 0;
+    const k = late <= 0.55 ? 1 : Math.max(0.82, 1 - (late - 0.55) * 0.14);
+    const power = Math.max(0.3, c * k);
+    setDone(true); setCharge(0);
+    m.pull(i, power);
+  }
+  const full = charge >= 1;
   return (
-    <div className="pointer-events-auto w-full max-w-[440px] select-none touch-none" onPointerDown={down} onPointerMove={move} onPointerUp={release} onPointerCancel={() => { st.current = null; setDrag(0); }}>
-      <div className={cn("glass rounded-3xl p-3 flex items-center gap-3", go && !done && "border-honey/80 pulse-ring")}>
-        <div className="relative w-14 h-[118px] rounded-2xl bg-black/40 overflow-hidden shrink-0">
-          <div className="absolute left-1/2 -translate-x-1/2 top-2 bottom-2 w-1.5 rounded-full bg-gradient-to-b from-white/50 to-white/5" />
-          <div className="absolute left-1/2 -translate-x-1/2 w-11 h-7 rounded-xl btn-honey grid place-items-center text-[#2a1606] font-bold text-xs" style={{ top: 6 + drag * 78 }}>≡</div>
+    <div className="pointer-events-auto w-full max-w-[440px] select-none touch-none" onPointerDown={press} onPointerUp={release} onPointerCancel={release} onContextMenu={(e) => e.preventDefault()}>
+      <div className={cn("glass rounded-3xl p-3 flex items-center gap-3 transition", go && !done && "border-honey/80 pulse-ring", start.current != null && "scale-[0.98]")}>
+        <div className="relative w-14 h-[118px] rounded-2xl bg-black/45 overflow-hidden shrink-0 border border-white/10">
+          <div className="absolute inset-x-0 bottom-0 transition-none" style={{ height: `${charge * 100}%`, background: full ? "linear-gradient(0deg,#f0b45a,#fff1cc)" : "linear-gradient(0deg,#3f7fd9,#8fd3ff)", boxShadow: full ? "0 0 18px #ffd48c" : undefined }} />
+          <div className="absolute inset-0 grid place-items-center text-[11px] font-bold text-white drop-shadow">{done ? "✓" : full ? "MAX" : `${Math.round(charge * 100)}%`}</div>
         </div>
         <div className="flex-1">
-          <div className={cn("font-display text-2xl leading-none", go ? "text-honey-hi" : "text-cream/80")}>{done ? t("pulled") : go ? t("pullNow") : t("getReady")}</div>
+          <div className={cn("font-display text-2xl leading-none", go || full ? "text-honey-hi" : "text-cream/80")}>
+            {done ? t("pulled") : start.current != null ? (go ? t("releaseNow") : full ? t("holdFull") : t("charging")) : go ? t("pullNow") : t("getReady")}
+          </div>
           <div className="text-[12px] text-mute mt-1.5 leading-snug">{t("pullHelp")}</div>
-          {!done && go && <button className="mt-2 text-[11px] text-mute underline" onClick={() => fire(0.45)}>{t("pullTap")}</button>}
         </div>
       </div>
     </div>

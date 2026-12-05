@@ -177,7 +177,9 @@ export class View {
       else v.fall = 0;
       const ax = new THREE.Vector3(Math.sin(dir), 0, -Math.cos(dir));
       v.tm.tilt.quaternion.setFromAxisAngle(ax, tiltA);
-      if (t.state === "down") v.tm.tilt.position.y = -Math.sin(Math.min(tiltA, 1.2)) * 1.2; else v.tm.tilt.position.y = 0;
+      // gasing miring berputar di ujungnya: angkat sedikit supaya tepi cincin tetap di atas lantai (tidak tenggelam)
+      if (t.state === "down" || t.state === "out") { const a = Math.min(tiltA, 1.45); v.tm.tilt.position.y = Math.max(0, 3.05 * Math.sin(a) - RING_Y * Math.cos(a)) + 0.05; }
+      else v.tm.tilt.position.y = 0;
       v.tm.spin.rotation.y = -t.spin;
       const frac = t.state === "spin" ? Math.min(1, t.w / 650) : t.state === "down" ? Math.max(0, 0.2 - v.fall * 0.2) : 0.2;
       (v.tm.blur.material as THREE.MeshBasicMaterial).opacity = Math.max(0, (frac - 0.15) * 0.62);
