@@ -7,7 +7,7 @@ import { social, postRank, seasonId, postDay } from "./game/social";
 import type { Session, StartMsg } from "./game/online";
 import { sfx, unlockAudio } from "./game/audio";
 import { PLAYER_COLORS } from "./game/render";
-import { SKINS } from "./game/skins";
+import { SKINS, MODEL_INFO, TIER_COLORS, modelInfo } from "./game/skins";
 import { ChatPanel, ChatPeek } from "./Chat";
 import { SettingsBody } from "./SettingsPanel";
 import { t } from "./i18n";
@@ -408,8 +408,45 @@ function AimPanel({ m, hud, i, p, local }: { m: Match; hud: Hud; i: number; p: P
           </button>
         ))}
       </div>
+      <LoadoutRow m={m} i={i} p={p} ready={ready} local={local} />
       <div className="text-[11px] text-mute mt-2 leading-snug min-h-[28px]">{t("styled_" + (a?.style ?? 0))}{!local && " " + t("aimDrag")}</div>
       <Btn kind={ready ? "wood" : "honey"} className="w-full mt-2" onClick={() => { sfx.select(); m.setReady(i, !ready); }}>{ready ? t("readyWait") : t("readyBtn2")}</Btn>
+    </div>
+  );
+}
+
+/** pilih model & tipe langsung di panel bidik (pemain 1 = koleksi sendiri; pemain 2 Main Bareng = model yang sama) */
+function LoadoutRow({ m, i, p, ready, local }: { m: Match; i: number; p: Player; ready: boolean; local?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const models = MODEL_INFO.filter((x) => profile.owned.models.includes(x.id));
+  const pick = (ty: TopType | null, mo: string | null) => {
+    if (ready) return;
+    sfx.select(); m.setLoadout(i, ty, mo);
+    if (i === 0 || !local) { if (ty) profile.equip.type = ty; if (mo) profile.equip.model = mo; save(); }
+  };
+  return (
+    <div className="mt-2">
+      <button disabled={ready} onClick={() => { sfx.click(); setOpen((v) => !v); }} className={cn("w-full rounded-2xl btn-wood px-3 py-2 flex items-center gap-2 text-left", ready && "opacity-60")}>
+        <span className="text-lg">{TYPE_ICON[p.type]}</span>
+        <div className="flex-1 min-w-0 text-[12px] leading-tight"><div className="font-semibold truncate">{modelInfo(p.model || "lebah").name} · {t("type_" + p.type)}</div><div className="text-mute text-[11px]">{t("changeTop")}</div></div>
+        <span className="text-mute">{open ? "▴" : "▾"}</span>
+      </button>
+      {open && !ready && (
+        <div className="mt-2 fade">
+          <div className="grid grid-cols-4 gap-1.5">
+            {TYPE_IDS.map((ty) => (
+              <button key={ty} onClick={() => pick(ty, null)} className={cn("rounded-xl py-1.5 text-center", p.type === ty ? "btn-honey text-[#2a1606]" : "btn-wood")}>
+                <div className="text-lg leading-none">{TYPE_ICON[ty]}</div><div className="text-[10px] font-semibold mt-0.5">{t("type_" + ty)}</div>
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar mt-1.5 pb-0.5">
+            {models.map((x) => (
+              <button key={x.id} onClick={() => pick(null, x.id)} className={cn("shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-semibold", (p.model || "lebah") === x.id ? "btn-honey text-[#2a1606]" : "btn-wood")} style={(p.model || "lebah") === x.id ? undefined : { color: TIER_COLORS[x.tier] }}>{x.name}</button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

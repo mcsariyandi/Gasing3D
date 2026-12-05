@@ -29,7 +29,7 @@ export type Hud = {
 };
 export type PStat = { outs: number; spins: number; perfect: number; launches: number; roundsWon: number; roundsLost: number; hits: number; best: number };
 
-const AIM_T = 9, COUNT_T = 3, LAUNCH_WIN = 2.4, ROUND_T = 50, ROUND_END_T = 2.8;
+const AIM_T = 12, COUNT_T = 3, LAUNCH_WIN = 2.4, ROUND_T = 50, ROUND_END_T = 2.8;
 export const MAX_AIM = 1.25; // radian dari posisi awal
 
 export class Match {
@@ -142,7 +142,7 @@ export class Match {
       this.aim[i] = { ang: this.base[i] + (r() - 0.5) * 1.4, style: st };
     });
     if (this.cfg.camAssist && this.round > 1) this.resetCamera();
-    this.phase = "aim"; this.timer = this.cfg.mode === "practice" || this.cfg.mode === "daily" ? 60 : this.cfg.mode === "local" ? 7 : AIM_T;
+    this.phase = "aim"; this.timer = this.cfg.mode === "practice" || this.cfg.mode === "daily" ? 60 : this.cfg.mode === "local" ? 10 : AIM_T;
     this.banner = { text: this.cfg.mode === "practice" ? t("practice") : this.cfg.mode === "daily" ? t("dailyTitle") : t("roundN", { n: this.round }), sub: this.cfg.mode === "local" || this.cfg.mode === "practice" || this.cfg.mode === "daily" ? "" : t("aimHint"), color: "#ffd48c", k: Date.now() };
     this.broadcastPhase();
     this.pushHud(true);
@@ -154,6 +154,20 @@ export class Match {
     if (!this.authority) { if (i === this.me) { this.ready[i] = v; this.cfg.send?.("rdy", { r: v, a: this.aim[i] }); this.pushHud(true); } return; }
     this.ready[i] = v; this.pushHud(true);
     if (this.cfg.mode === "online") this.broadcastPhase();
+  }
+  /** ganti model & tipe gasing saat bidik (sebelum Siap) */
+  setLoadout(i: number, type: TopType | null, model: string | null, fromNet = false) {
+    const p = this.cfg.players[i];
+    if (!p || this.phase !== "aim" || (this.ready[i] && !fromNet)) return;
+    if (type) { p.type = type; this.aim[i].style = type === "attack" ? 1 : type === "stamina" ? 2 : 0; }
+    if (model) p.model = model;
+    const R = this.roster();
+    const fresh = new Engine(R.types, this.cfg.arena, this.cfg.seed + this.round * 7919, R.models);
+    this.e = fresh;
+    if (this.net) this.net.e = new Engine(R.types, this.cfg.arena, this.cfg.seed, R.models);
+    void this.view.replaceTop(i, R.skins[i], R.models[i], R.types[i]);
+    if (!fromNet && this.cfg.mode === "online" && (i === this.me)) this.cfg.send?.("lo", { ty: p.type, mo: p.model || "lebah" });
+    this.pushHud(true);
   }
   setAim(i: number, ang: number | null, style?: 0 | 1 | 2) {
     if (this.phase !== "aim" || this.ready[i]) return;
@@ -457,6 +471,7 @@ export class Match {
       else if (type === "ln") { const p = Math.max(0, Math.min(1, Number(d?.p) || 0)); this.pull(from, p); }
       else if (type === "sp") this.e.special(from);
       else if (type === "emo") this.onEmote?.(from, String(d?.e || "").slice(0, 4));
+      else if (type === "lo") this.netLoadout(from, d);
       else if (type === "rs") this.resignOf(from);
       else if (type === "gone") this.playerGone(Number(d?.i));
       return;
@@ -497,7 +512,14 @@ export class Match {
       return;
     }
     if (type === "emo") { this.onEmote?.(from, String(d?.e || "").slice(0, 4)); return; }
+    if (type === "lo") { this.netLoadout(from, d); return; }
     if (type === "gone") { this.playerGone(Number(d?.i)); return; }
+  }
+  private netLoadout(from: number, d: any) {
+    if (from === this.me || !this.cfg.players[from]) return;
+    const ty = ["attack", "defense", "stamina", "balance"].includes(d?.ty) ? (d.ty as TopType) : null;
+    const mo = typeof d?.mo === "string" ? d.mo.replace(/[^a-z]/g, "").slice(0, 12) : null;
+    this.setLoadout(from, ty, mo, true);
   }
   private syncNetNow() { if (!this.net) return; for (let i = 0; i < this.e.tops.length; i++) { const a = this.e.tops[i], b = this.net.e.tops[i]; a.x = b.x; a.z = b.z; } }
   /** tamu: ikuti keadaan dari tuan rumah dengan perkiraan gerak + pelurusan halus */

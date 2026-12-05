@@ -158,6 +158,16 @@ export class View {
     });
   }
 
+  /** ganti model/tipe/skin satu gasing (saat bidik) */
+  async replaceTop(i: number, s: Skin, model: string, type: TopType) {
+    const v = this.tops[i]; if (!v) return;
+    const geo = await getTopGeometry(model, type);
+    const tm = buildTop(geo, s, this.low, this.quality === "high", model);
+    tm.root.visible = false;
+    this.scene.remove(v.tm.root); this.scene.add(tm.root);
+    v.tm = tm; v.skin = s;
+  }
+
   /** samakan tampilan dengan keadaan fisika */
   sync(e: Engine, dt: number, markers: boolean) {
     shaderTime.value += dt;

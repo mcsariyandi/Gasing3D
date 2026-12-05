@@ -215,6 +215,7 @@ const idDict = {
   ach_models4: "Montir",
   achd_models4: "Punya 4 model gasing",
   roomArena: "Bentuk arena", hostPicks: "dipilih tuan rumah", arenaTheme: "Tema: {n} (punya tuan rumah, ganti di Toko → Arena)", layn_aman: "Aman", layn_standar: "Standar", layn_tornado: "Tornado", layn_dangkal: "Dangkal", layn_ekstrem: "Ekstrem",
+  changeTop: "Ketuk buat ganti model & tipe",
 };
 export type Key = keyof typeof idDict;
 
