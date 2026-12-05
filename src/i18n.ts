@@ -64,7 +64,7 @@ const idDict = {
   connected: "nyambung", offline: "offline", tabPlay: "Main", tabRank: "Peringkat", playersCount: "Jumlah pemain",
   searchingN: "Nyari {n} pemain… ({c}/{n}) · Batal", quickN: "⚡ Main Cepat {n} pemain", connectingServer: "Lagi nyambung ke server…",
   withFriends: "Main bareng teman", createRoom: "➕ Bikin room (dapat kode)", codePh: "KODE", join: "Masuk",
-  roomNote: "Room buat 2–4 pemain, semuanya tarung bareng di satu arena. Tamu tekan Siap, tuan rumah tekan Mulai. Main di room teman nggak ngaruh ke rating.",
+  roomNote: "Room buat 2–4 pemain, semuanya tarung bareng di satu arena. Tuan rumah bisa pilih bentuk arenanya. Tamu tekan Siap, tuan rumah tekan Mulai. Main di room teman nggak ngaruh ke rating.",
   season: "Musim {s} · direset tiap bulan", noRank: "Musim ini belum ada pemain.", foundN: "Ketemu {n} pemain!", foundOpp: "Lawan ketemu: {n}",
   code4: "Kode room-nya 4 karakter", copied: "Kode udah disalin", shareMsg: "Adu gasing bareng aku di Adu Gasing 3D yuk! Kode room: {c}", ratingWL: "Rating {r} · {w}M {l}K",
   roomFull: "Room {c} udah penuh atau permainannya udah mulai.", back: "Kembali", hostClosed: "Tuan rumah nutup room-nya.",
@@ -214,6 +214,7 @@ const idDict = {
   ard_emas: "Arena juara, berlapis emas.",
   ach_models4: "Montir",
   achd_models4: "Punya 4 model gasing",
+  roomArena: "Bentuk arena", hostPicks: "dipilih tuan rumah", arenaTheme: "Tema: {n} (punya tuan rumah, ganti di Toko → Arena)", layn_aman: "Aman", layn_standar: "Standar", layn_tornado: "Tornado", layn_dangkal: "Dangkal", layn_ekstrem: "Ekstrem",
 };
 export type Key = keyof typeof idDict;
 

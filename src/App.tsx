@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Game, { type GameReq, dailySeed } from "./Game";
 import { profile, save, onChange, levelInfo, tierOf, TIERS, checkDaily, claimDaily, DAILY_REWARD, ACHIEVEMENTS, todayKey } from "./game/store";
-import { LEVELS, WORLDS, unlocked } from "./game/levels";
+import { LEVELS, WORLDS, LAYOUT_IDS, unlocked } from "./game/levels";
 import { SKINS, ARENAS, TIER_COLORS, TIER_KEYS, PAINT, FINISHES, CUSTOM_PRICE, MODEL_INFO, modelInfo, customSkin, skinById, fxList, type Skin, type ArenaSkin, type Tier, type ModelInfo } from "./game/skins";
 import { topThumb, arenaThumb, LivePreview } from "./game/preview";
 import { TYPE_IDS, statBars, modelById, type TopType } from "./game/engine";
@@ -642,6 +642,21 @@ function Lobby({ s, copy, share, toast, leave }: { s: Session; copy: (t: string)
             <div className="flex-1" />
             <Btn small onClick={() => copy(s.code)}>{t("copy")}</Btn>
             <Btn small onClick={() => share(s.code)}>{t("share")}</Btn>
+          </div>
+        )}
+        {!s.ranked && (
+          <div className="mt-3">
+            <div className="text-xs text-mute mb-1.5">🏟️ {t("roomArena")}{!s.isHost && <span> · {t("hostPicks")}</span>}</div>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              {LAYOUT_IDS.map((id) => (
+                <button key={id} disabled={!s.isHost} onClick={() => { sfx.select(); s.setLayout(id); }} ref={(el) => { if (el && s.layout === id) el.scrollIntoView({ block: "nearest", inline: "center" }); }}
+                  className={cn("shrink-0 rounded-xl px-3 py-2 text-left", s.layout === id ? "btn-honey text-[#2a1606]" : "btn-wood", !s.isHost && s.layout !== id && "opacity-40")}>
+                  <div className="text-[12px] font-semibold leading-tight">{t("layn_" + id)}</div>
+                  <div className={cn("text-[10px] leading-tight", s.layout === id ? "text-[#2a1606]/75" : "text-mute")}>{t("lay_" + id)}</div>
+                </button>
+              ))}
+            </div>
+            <div className="text-[10px] text-mute mt-1">{t("arenaTheme", { n: ARENAS.find((x) => x.id === s.table)?.name || "" })}</div>
           </div>
         )}
         <div className="mt-3 flex flex-col gap-2">

@@ -10,7 +10,7 @@ export type Opp = { name: string; u: string; r: number; av: string; set: string;
 export type Member = Opp & { cid: string; ready: boolean; on: boolean };
 export type StartMsg = {
   id: number; seed: number; arena: string; target: number;
-  ranked: boolean; players: Opp[]; me: number;
+  ranked: boolean; players: Opp[]; me: number; layout?: string;
 };
 export const MAX_PLAYERS = 4;
 export type ChatMsg = { id: number; cid: string; u: string; name: string; text: string; q: number; me: boolean };
@@ -100,6 +100,9 @@ export class Session {
   }
 
   get isHost() { return this.role === "host"; }
+  /** bentuk arena pilihan tuan rumah (room teman; main cepat selalu standar) */
+  layout = "standar";
+  setLayout(id: string) { if (!this.isHost || this.ranked || this.inGame) return; this.layout = id; this.broadcastLobby(); }
   private changed() { this.onChange?.(); }
   private status(cid: string, s: { server: boolean; peer: boolean }) {
     if (!this.isHost) this.server = s.server || this.server;
@@ -177,7 +180,7 @@ export class Session {
   broadcastLobby() {
     if (!this.isHost) return;
     const members = this.members.map((m) => ({ ...m }));
-    for (const [cid, L] of this.links) if (this.members.some((m) => m.cid === cid)) L.send("lobby", { members, max: this.max, inGame: this.inGame });
+    for (const [cid, L] of this.links) if (this.members.some((m) => m.cid === cid)) L.send("lobby", { members, max: this.max, inGame: this.inGame, layout: this.layout, arena: this.table });
     this.changed();
     // main cepat (rating): mulai otomatis begitu room penuh & semua siap (sekali saja)
     if (this.ranked && this.startId === 0 && this.canStart && this.members.length >= this.max) window.setTimeout(() => { if (this.startId === 0) this.begin(); }, 300);
@@ -189,7 +192,7 @@ export class Session {
     this.order = this.members.map((m) => m.cid);
     const players: Opp[] = this.members.map(({ cid: _c, ready: _r, on: _o, ...o }) => o);
     const base = {
-      id: ++this.startId, seed: Math.floor(Math.random() * 1e9), arena: this.table, target: players.length > 2 ? 3 : 3, ranked: this.ranked, players,
+      id: ++this.startId, seed: Math.floor(Math.random() * 1e9), arena: this.table, target: 3, ranked: this.ranked, players, layout: this.ranked ? "standar" : this.layout,
     };
     this.inGame = true;
     this.order.forEach((cid, k) => { if (k > 0) this.links.get(cid)?.send("start", { ...base, me: k }); });
@@ -206,6 +209,8 @@ export class Session {
     if (t === "lobby" && d && Array.isArray(d.members)) {
       this.members = d.members.map((m: any) => ({ ...clean(m), cid: String(m.cid || ""), ready: !!m.ready, on: m.on !== false })).slice(0, MAX_PLAYERS);
       this.max = Number(d.max) || MAX_PLAYERS;
+      if (typeof d.layout === "string") this.layout = d.layout.replace(/[^a-z]/g, "").slice(0, 12);
+      if (typeof d.arena === "string") this.table = d.arena.replace(/[^a-z]/g, "").slice(0, 12);
       const mine = this.members.find((m) => m.cid === this.myCid);
       if (!d.inGame && this.inGame && !this.start) this.inGame = false;
       if (mine) this.ready = mine.ready;

@@ -585,5 +585,13 @@
 "ar_emas": "Gold Arena",
 "ard_emas": "The champion's gold-plated arena.",
 "ach_models4": "Mechanic",
-"achd_models4": "Own 4 top models"
+"achd_models4": "Own 4 top models",
+"roomArena": "Arena shape",
+"hostPicks": "host picks",
+"arenaTheme": "Theme: {n} (host's, change in Shop → Arenas)",
+"layn_aman": "Safe",
+"layn_standar": "Standard",
+"layn_tornado": "Tornado",
+"layn_dangkal": "Shallow",
+"layn_ekstrem": "Extreme"
 }

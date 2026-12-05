@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as RPE } from "react";
 import { Match, type Hud, type MatchConfig, type Player } from "./game/match";
 import { profile, save, reward, checkAch, elo, tierOf, todayKey } from "./game/store";
-import { levelById, levelArena, LEVELS, type Level } from "./game/levels";
+import { levelById, levelArena, LEVELS, LAYOUTS, type Level, type LayoutId } from "./game/levels";
 import { ARENA_STD, TYPE_IDS, MODELS, type TopType } from "./game/engine";
 import { social, postRank, seasonId, postDay } from "./game/social";
 import type { Session, StartMsg } from "./game/online";
@@ -77,7 +77,7 @@ export default function Game({ req, session, onExit, onNext, onLobby, toast }: {
     } else {
       const s = req.start;
       const players = s.players.map((o, i): Player => i === req.me ? meP : { name: o.name, kind: "remote", av: o.av, u: o.u, rating: o.r, skin: o.set, custom: o.cu || undefined, type: (o.ty as TopType) || "balance", model: o.mo || "lebah" });
-      cfg = { ...base, mode: "online", players, seed: s.seed, arenaSkin: s.arena, target: s.target || 3, me: req.me, send: (t, d, r) => session?.send(t, d, r) };
+      cfg = { ...base, mode: "online", players, seed: s.seed, arena: LAYOUTS[(s.layout as LayoutId) || "standar"] || ARENA_STD, arenaSkin: s.arena, target: s.target || 3, me: req.me, send: (t, d, r) => session?.send(t, d, r) };
     }
     setPlayers(cfg.players); setTarget(cfg.target);
     const m = new Match(c, cfg, setHud);
