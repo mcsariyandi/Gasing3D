@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ikon gasing: ujung, dudukan, cakram perak, cincin serang emas bergerigi -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#3A404A" android:pathData="M48,64 L54,86 L60,64 z"/>
+    <path android:fillColor="#2B3038" android:pathData="M33,61 a21,7.5 0 1,0 42,0 a21,7.5 0 1,0 -42,0 z"/>
+    <path android:fillColor="#C9D1DA" android:pathData="M25,55 a29,10.5 0 1,0 58,0 a29,10.5 0 1,0 -58,0 z"/>
+    <path android:fillColor="#E7A84E" android:pathData="M84.00,47.00 L90.38,48.23 L83.28,49.75 z"/>
+    <path android:fillColor="#E7A84E" android:pathData="M78.27,54.41 L81.72,56.97 L73.84,56.45 z"/>
+    <path android:fillColor="#E7A84E" android:pathData="M63.27,58.98 L62.47,61.91 L56.82,59.54 z"/>
+    <path android:fillColor="#E7A84E" android:pathData="M44.73,58.98 L39.98,61.15 L38.73,57.84 z"/>
+    <path android:fillColor="#E7A84E" android:pathData="M29.73,54.41 L22.85,54.99 L26.47,52.00 z"/>
+    <path android:fillColor="#E7A84E" android:pathData="M24.00,47.00 L17.62,45.77 L24.72,44.25 z"/>
+    <path android:fillColor="#E7A84E" android:pathData="M29.73,39.59 L26.28,37.03 L34.16,37.55 z"/>
+    <path android:fillColor="#E7A84E" android:pathData="M44.73,35.02 L45.53,32.09 L51.18,34.46 z"/>
+    <path android:fillColor="#E7A84E" android:pathData="M63.27,35.02 L68.02,32.85 L69.27,36.16 z"/>
+    <path android:fillColor="#E7A84E" android:pathData="M78.27,39.59 L85.15,39.01 L81.53,42.00 z"/>
+    <path android:fillColor="#F0B45A" android:pathData="M24,47 a30,12 0 1,0 60,0 a30,12 0 1,0 -60,0 z"/>
+    <path android:fillColor="#C9852F" android:pathData="M37,45.5 a17,6.6 0 1,0 34,0 a17,6.6 0 1,0 -34,0 z"/>
+    <path android:fillColor="#FFF1CC" android:pathData="M45.5,43.5 a8.5,3.8 0 1,0 17.0,0 a8.5,3.8 0 1,0 -17.0,0 z"/>
+    <path android:strokeColor="#FFD48C" android:strokeWidth="2.4" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M17,50 Q14,36 30,28"/>
+    <path android:strokeColor="#FFD48C" android:strokeWidth="2.4" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M91,44 Q94,58 80,66"/>
+</vector>

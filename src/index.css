@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+/* Tema "Arena Malam": biru baja gelap, krem, dan emas */
+@theme {
+  --color-honey: #f0b45a;
+  --color-honey-hi: #ffd48c;
+  --color-honey-lo: #b9782c;
+  --color-cream: #f6ecdf;
+  --color-mute: #9ba8b8;
+  --color-wood: #1a222d;
+  --color-ink: #07090d;
+  --color-ok: #8fd3a0;
+  --color-bad: #f08a7a;
+  --font-display: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+
+html, body, #root {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #07090d; color: var(--color-cream);
+  font-family: var(--font-sans);
+  overscroll-behavior: none; -webkit-font-smoothing: antialiased;
+}
+
+canvas.game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+.screen {
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+  background:
+    radial-gradient(120% 70% at 50% -10%, rgba(240, 180, 90, 0.14), transparent 60%),
+    radial-gradient(90% 60% at 50% 110%, rgba(40, 90, 160, 0.28), transparent 70%),
+    linear-gradient(180deg, #121925, #07090d 70%);
+  padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+}
+.scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+.scroll::-webkit-scrollbar { width: 0; height: 0; }
+
+.panel {
+  background: linear-gradient(165deg, rgba(30, 40, 54, 0.92), rgba(14, 19, 27, 0.95));
+  border: 1px solid rgba(200, 220, 255, 0.09);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+}
+.glass {
+  background: rgba(10, 14, 20, 0.62);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(200, 220, 255, 0.12);
+}
+.btn-honey {
+  background: linear-gradient(180deg, #ffd99a 0%, #f0b45a 50%, #c98a3a 100%);
+  color: #2a1606; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55) inset, 0 -1px 0 rgba(0, 0, 0, 0.2) inset, 0 8px 22px rgba(240, 180, 90, 0.25);
+}
+.btn-wood {
+  background: linear-gradient(180deg, rgba(56, 70, 90, 0.9), rgba(30, 39, 52, 0.95));
+  border: 1px solid rgba(200, 220, 255, 0.12);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+.title-wood {
+  font-family: var(--font-display); font-weight: 800; letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #fff1d6, #f0b45a 60%, #b9782c);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.5));
+}
+.pop { animation: pop 0.28s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes pop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.fade { animation: fade 0.25s ease-out; }
+@keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.float { animation: float 2.2s ease-in-out infinite; }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.emote { animation: emote 2.4s ease-out forwards; }
+@keyframes emote { 0% { transform: scale(0.4) translateY(10px); opacity: 0; } 15% { transform: scale(1.15); opacity: 1; } 25% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-24px); } }
+.pulse-ring { animation: pr 1.6s ease-out infinite; }
+@keyframes pr { 0% { box-shadow: 0 0 0 0 rgba(240, 180, 90, 0.55); } 100% { box-shadow: 0 0 0 14px rgba(240, 180, 90, 0); } }
+.shake { animation: shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+@keyframes shake {
+  0% { transform: scale(0.8); opacity: 0; }
+  20% { transform: translateX(-6px) scale(1.04); opacity: 1; }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+  100% { transform: none; }
+}
+
+.no-scrollbar{scrollbar-width:none}
+.no-scrollbar::-webkit-scrollbar{display:none}
+
+/* ekualiser kecil untuk lagu yang sedang diputar */
+.eq{display:inline-flex;align-items:flex-end;gap:1.5px;height:11px}
+.eq i{display:block;width:2.5px;background:currentColor;border-radius:1px;animation:eqb .9s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}
+@keyframes eqb{0%,100%{height:3px}50%{height:11px}}
+
+/* hitung mundur & spanduk ronde */
+.countpop { animation: countpop 0.95s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+@keyframes countpop { 0% { transform: scale(2.2); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(0.85); opacity: 0; } }
+.bannerpop { animation: bannerpop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+@keyframes bannerpop { 0% { transform: scale(0.4) rotate(-4deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.tier-glow { animation: tierglow 2.4s ease-in-out infinite; }
+@keyframes tierglow { 0%, 100% { filter: drop-shadow(0 0 4px var(--g)); } 50% { filter: drop-shadow(0 0 14px var(--g)); } }
+.holo-text { background: linear-gradient(90deg, #ff6b6b, #ffd36b, #6bff9a, #6bd6ff, #b36bff, #ff6bd6, #ff6b6b); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 3s linear infinite; }
+@keyframes holo { to { background-position: 200% 0; } }
