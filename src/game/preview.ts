@@ -2,7 +2,8 @@
    dan pratinjau hidup (gasing berputar + jejak + aura) sebelum membeli. */
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { buildTop, loadTopGeometry, RING_Y } from "./model";
+import { buildTop, getTopGeometry, RING_Y } from "./model";
+import type { TopType } from "./engine";
 import { makeMat, shaderTime, type Skin, type ArenaSkin } from "./skins";
 import { Particles, Trail, Bolts, emitAura, softDot } from "./fx";
 
@@ -26,14 +27,14 @@ function shared() {
 let queue = Promise.resolve();
 const cache = new Map<string, string>();
 /** gambar 3/4 gasing (dataURL), diantrekan supaya tidak berebut renderer */
-export function topThumb(s: Skin): Promise<string> {
-  const key = s.id + (s.id === "custom" ? JSON.stringify(s.parts) : "");
+export function topThumb(s: Skin, model = "lebah", type: TopType = "balance"): Promise<string> {
+  const key = s.id + (s.id === "custom" ? JSON.stringify(s.parts) : "") + "|" + model + (model === "lebah" ? "" : type);
   const have = cache.get(key); if (have) return Promise.resolve(have);
   const job = queue.then(async () => {
     const hv = cache.get(key); if (hv) return hv;
-    const geo = await loadTopGeometry();
+    const geo = await getTopGeometry(model, type);
     const { r, scene, cam } = shared();
-    const tm = buildTop(geo, s, false, false);
+    const tm = buildTop(geo, s, false, false, model);
     tm.spin.rotation.y = 0.5; tm.tilt.rotation.z = 0.08;
     scene.add(tm.root);
     let glow: THREE.Mesh | null = null;
@@ -89,7 +90,7 @@ export class LivePreview {
   bolts: Bolts | null = null;
   acc = { v: 0 }; acc2 = { v: 0 };
   top: Awaited<ReturnType<typeof buildTop>> | null = null;
-  constructor(public canvas: HTMLCanvasElement, public skin: Skin) {
+  constructor(public canvas: HTMLCanvasElement, public skin: Skin, public model = "lebah", public type: TopType = "balance") {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
@@ -106,7 +107,7 @@ export class LivePreview {
     this.scene.add(this.ps.pts);
     if (skin.fx.trail) { this.trail = new Trail(skin.fx.trail, skin.fx.trail2, skin.fx.trailW || 1); this.scene.add(this.trail.mesh); }
     if (skin.fx.aura === "bolt") { this.bolts = new Bolts(skin.fx.auraColor || "#9fe9ff"); this.scene.add(this.bolts.lines); }
-    loadTopGeometry().then((geo) => { this.top = buildTop(geo, skin, false, false); this.scene.add(this.top.root); });
+    getTopGeometry(model, type).then((geo) => { this.top = buildTop(geo, skin, false, false, model); this.scene.add(this.top.root); });
     const down = (e: PointerEvent) => { this.drag = { x: e.clientX, yaw: this.yaw }; };
     const move = (e: PointerEvent) => { if (this.drag) this.yaw = this.drag.yaw - (e.clientX - this.drag.x) * 0.01; };
     const up = () => { this.drag = null; };

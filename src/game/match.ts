@@ -4,18 +4,18 @@
    Yang pertama mencapai target poin menang.
    Online: tuan rumah menjalankan fisika & mengirim ringkasan keadaan 20×/dtk; tamu mengirim bidikan,
    tarikan, dan jurus. Main Bareng: 2 orang di 1 HP (pemain 2 di sisi atas layar). */
-import { Engine, ARENA_R, TYPES, angDiff, pack, unpack, type Arena, type TopType, type Ev, type Launch } from "./engine";
+import { Engine, ARENA_R, angDiff, pack, unpack, type Arena, type TopType, type Ev, type Launch } from "./engine";
 import { View, PLAYER_COLORS, type Quality } from "./render";
 import { skinById, type Custom } from "./skins";
 import * as audio from "./audio";
 import { t } from "../i18n";
 
-export type Player = { name: string; kind: "human" | "ai" | "remote"; av: string; u?: string; rating?: number; skin: string; custom?: Custom; type: TopType; skill?: number };
+export type Player = { name: string; kind: "human" | "ai" | "remote"; av: string; u?: string; rating?: number; skin: string; custom?: Custom; type: TopType; model?: string; skill?: number };
 export type Mode = "career" | "local" | "practice" | "daily" | "online";
 export type MatchConfig = {
   mode: Mode; players: Player[]; seed: number; arena: Arena; arenaSkin: string; quality: Quality; target: number; hints: boolean; camAssist?: boolean;
   me?: number; send?: (t: string, d?: unknown, reliable?: boolean) => void;
-  gauntlet?: { types: TopType[]; skins: string[]; skills: number[] };
+  gauntlet?: { types: TopType[]; skins: string[]; skills: number[]; models: string[] };
 };
 export type Phase = "load" | "aim" | "count" | "battle" | "round" | "over";
 export type Finish = "out" | "spin" | "judge" | "draw";
@@ -100,12 +100,20 @@ export class Match {
   get authority() { return this.cfg.mode !== "online" || this.me === 0; }
   get humans() { return this.cfg.players.map((p, i) => (p.kind === "human" ? i : -1)).filter((i) => i >= 0); }
 
+  /** tipe & model semua gasing (Tantangan Harian: pemain + penantang) */
+  private roster() {
+    const p0 = this.cfg.players[0];
+    if (this.cfg.mode === "daily") {
+      const g = this.cfg.gauntlet!;
+      return { types: [p0.type, ...g.types], models: [p0.model || "lebah", ...g.models], skins: [skinById(p0.skin, p0.custom), ...g.skins.map((s) => skinById(s))] };
+    }
+    return { types: this.cfg.players.map((p) => p.type), models: this.cfg.players.map((p) => p.model || "lebah"), skins: this.cfg.players.map((p) => skinById(p.skin, p.custom)) };
+  }
   async start() {
-    const types = this.cfg.mode === "daily" ? [this.cfg.players[0].type, ...this.cfg.gauntlet!.types] : this.cfg.players.map((p) => p.type);
-    const skins = this.cfg.mode === "daily" ? [skinById(this.cfg.players[0].skin, this.cfg.players[0].custom), ...this.cfg.gauntlet!.skins.map((s) => skinById(s))] : this.cfg.players.map((p) => skinById(p.skin, p.custom));
-    this.e = new Engine(types, this.cfg.arena, this.cfg.seed);
-    if (!this.authority) this.net = { e: new Engine(types, this.cfg.arena, this.cfg.seed), t: 0 };
-    await this.view.addTops(skins);
+    const R = this.roster();
+    this.e = new Engine(R.types, this.cfg.arena, this.cfg.seed, R.models);
+    if (!this.authority) this.net = { e: new Engine(R.types, this.cfg.arena, this.cfg.seed, R.models), t: 0 };
+    await this.view.addTops(R.skins, R.models, R.types);
     // kamera: pemain sendiri di bawah layar
     const myAng = this.base[this.me];
     this.view.cam.yaw = myAng - Math.PI / 2; this.view.cam.pitch = 1.25; this.view.cam.dist = this.view.fitDist() * 1.25;
@@ -121,8 +129,8 @@ export class Match {
   /* ================= alur ronde ================= */
   private newRound() {
     this.round++;
-    const types = this.e.tops.map((t) => t.type);
-    this.e = new Engine(types, this.cfg.arena, this.cfg.seed + this.round * 7919);
+    const R = this.roster();
+    this.e = new Engine(R.types, this.cfg.arena, this.cfg.seed + this.round * 7919, R.models);
     this.launched.fill(false); this.pending.fill(null); this.ready.fill(false); this.aiPlan = [];
     this.gauntIdx = 1; this.gauntWait = -1;
     this.cfg.players.forEach((p, i) => { if (p.kind === "ai") this.ready[i] = true; });
@@ -498,7 +506,7 @@ export class Match {
     const k = 1 - Math.exp(-14 * dt);
     this.e.tops.forEach((a, i) => {
       const b = this.net!.e.tops[i];
-      if (a.state !== b.state) { if (b.state === "down") { a.downT = 0; a.fallDir = b.fallDir; } if (b.state === "out") a.outT = 0; if (b.state === "spin" && a.state === "wait") { a.x = b.x; a.z = b.z; a.t = 0; } }
+      if (a.state !== b.state) { if (b.state === "down") a.downT = 0; if (b.state === "out") a.outT = 0; if (b.state === "spin" && a.state === "wait") { a.x = b.x; a.z = b.z; a.t = 0; } }
       a.state = b.state;
       if (a.state === "out") { a.outT += dt; a.x += b.vx * dt; a.z += b.vz * dt; a.y = b.y; }
       else {
@@ -506,7 +514,8 @@ export class Match {
         a.x += (b.x - a.x) * k; a.z += (b.z - a.z) * k; a.vx = b.vx; a.vz = b.vz; a.y = b.y;
         if (a.state === "down") a.downT += dt;
       }
-      a.w = b.w; a.wob = b.wob; a.phi = b.phi; a.gauge = b.gauge; a.sp = b.sp; a.fallDir = b.fallDir;
+      a.w = b.w; a.gauge = b.gauge; a.sp = b.sp; a.scrape = b.scrape;
+      a.tx += (b.tx - a.tx) * Math.min(1, k * 1.5); a.tz += (b.tz - a.tz) * Math.min(1, k * 1.5);
       if (a.state === "spin") { a.t += dt; a.spin += Math.min(a.w, 900) * 0.045 * dt; } else a.spin += a.w * 0.04 * dt;
       if (!a.w0 && a.w) a.w0 = a.w; if (a.w > a.w0) a.w0 = a.w;
     });
@@ -610,4 +619,3 @@ export class Match {
   }
 }
 
-export const typeStats = (ty: TopType) => TYPES[ty];

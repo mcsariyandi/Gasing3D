@@ -6,7 +6,7 @@ import { Link, MqttWs, brokerList, TOPIC, type Role } from "./net";
 import { cleanChat, keyPair, groupKey, pairKey, seal, open, b64, unb64, QUICK_CHAT } from "./chat";
 
 import type { Custom } from "./skins";
-export type Opp = { name: string; u: string; r: number; av: string; set: string; lv: number; ty: string; cu?: Custom | null };
+export type Opp = { name: string; u: string; r: number; av: string; set: string; lv: number; ty: string; mo?: string; cu?: Custom | null };
 export type Member = Opp & { cid: string; ready: boolean; on: boolean };
 export type StartMsg = {
   id: number; seed: number; arena: string; target: number;
@@ -326,7 +326,7 @@ function clean(o: any): Opp {
     name: String(o?.name || "?").slice(0, 14), u: String(o?.u || "").replace(/[^a-z0-9]/gi, "").slice(0, 16),
     r: Math.max(0, Math.min(4000, Number(o?.r) || 1000)), av: typeof o?.av === "string" && o.av.length < 24000 ? o.av : "",
     set: String(o?.set || "standar").replace(/[^a-z0-9_-]/gi, "").slice(0, 16), lv: Math.max(1, Math.min(999, Number(o?.lv) || 1)),
-    ty: ["attack", "defense", "stamina", "balance"].includes(o?.ty) ? o.ty : "balance", cu: cleanCustom(o?.cu),
+    ty: ["attack", "defense", "stamina", "balance"].includes(o?.ty) ? o.ty : "balance", mo: String(o?.mo || "lebah").replace(/[^a-z]/g, "").slice(0, 12), cu: cleanCustom(o?.cu),
   };
 }
 const HEX = /^#[0-9a-f]{6}$/i;

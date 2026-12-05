@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as RPE } from "react";
 import { Match, type Hud, type MatchConfig, type Player } from "./game/match";
 import { profile, save, reward, checkAch, elo, tierOf, todayKey } from "./game/store";
 import { levelById, levelArena, LEVELS, type Level } from "./game/levels";
-import { ARENA_STD, TYPE_IDS, type TopType } from "./game/engine";
+import { ARENA_STD, TYPE_IDS, MODELS, type TopType } from "./game/engine";
 import { social, postRank, seasonId, postDay } from "./game/social";
 import type { Session, StartMsg } from "./game/online";
 import { sfx, unlockAudio } from "./game/audio";
@@ -25,10 +25,10 @@ export function dailySeed(day = todayKey()) { let h = 2166136261; for (const c o
 export function dailyGauntlet(day = todayKey()) {
   let s = dailySeed(day) || 1;
   const r = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
-  const types: TopType[] = [], skins: string[] = [], skills: number[] = [];
+  const types: TopType[] = [], skins: string[] = [], skills: number[] = [], models: string[] = [];
   const pool = SKINS.filter((k) => k.tier <= 3).map((k) => k.id);
-  for (let i = 0; i < 12; i++) { types.push(TYPE_IDS[Math.floor(r() * 4)]); skins.push(pool[Math.floor(r() * pool.length)]); skills.push(Math.min(0.95, 0.25 + i * 0.06 + r() * 0.1)); }
-  return { types, skins, skills };
+  for (let i = 0; i < 12; i++) { types.push(TYPE_IDS[Math.floor(r() * 4)]); skins.push(pool[Math.floor(r() * pool.length)]); skills.push(Math.min(0.95, 0.25 + i * 0.06 + r() * 0.1)); models.push(MODELS[Math.min(MODELS.length - 1, Math.floor(r() * (2 + i * 0.5)))].id); }
+  return { types, skins, skills, models };
 }
 
 type Result = { title: string; sub: string; win: boolean | null; coins: number; xp: number; stars?: number; prevStars?: number; rating?: number; levelUp?: number | null; ach: string[]; score?: string; best?: boolean };
@@ -59,24 +59,24 @@ export default function Game({ req, session, onExit, onNext, onLobby, toast }: {
     const c = canvas.current!;
     const set = profile.settings;
     const eq = profile.equip;
-    const meP: Player = { name: profile.name || t("you"), kind: "human", av: profile.av, u: social.me, rating: profile.rating, skin: eq.skin, custom: profile.custom, type: eq.type };
+    const meP: Player = { name: profile.name || t("you"), kind: "human", av: profile.av, u: social.me, rating: profile.rating, skin: eq.skin, custom: profile.custom, type: eq.type, model: eq.model };
     let cfg: MatchConfig;
     const base = { quality: set.quality, hints: set.hints, camAssist: set.camAssist, arena: ARENA_STD, arenaSkin: eq.arena, target: 3 };
     if (req.kind === "career") {
       const L = levelById(req.level)!;
-      const ps: Player[] = [meP, { name: L.opp, kind: "ai", av: "emo:" + L.avatar, skill: L.skill, skin: L.skin, type: L.type }];
-      L.extraTypes.forEach((ty, k) => ps.push({ name: t("rivalN", { n: k + 2 }), kind: "ai", av: "emo:" + ["🦊", "🐺"][k % 2], skill: Math.max(0.1, L.skill - 0.1), skin: L.extraSkins[k], type: ty }));
-      cfg = { ...base, mode: "career", players: ps, seed: (Math.random() * 1e9) | 0, arena: levelArena(L.mods), arenaSkin: eq.arena !== "klasik" ? eq.arena : L.arenaSkin, target: L.mods.target || 3 };
+      const ps: Player[] = [meP, { name: L.opp, kind: "ai", av: "emo:" + L.avatar, skill: L.skill, skin: L.skin, type: L.type, model: L.model }];
+      L.extraTypes.forEach((ty, k) => ps.push({ name: t("rivalN", { n: k + 2 }), kind: "ai", av: "emo:" + ["🦊", "🐺"][k % 2], skill: Math.max(0.1, L.skill - 0.1), skin: L.extraSkins[k], type: ty, model: L.extraModels[k] }));
+      cfg = { ...base, mode: "career", players: ps, seed: (Math.random() * 1e9) | 0, arena: levelArena(L), arenaSkin: L.arenaSkin, target: L.mods.target || 3 };
     } else if (req.kind === "local") {
       const avs = ["🌀", "🔥"];
-      cfg = { ...base, mode: "local", players: req.names.map((n, i) => ({ name: n, kind: "human", av: i === 0 ? profile.av : "emo:" + avs[i], skin: i === 0 ? eq.skin : SKINS[(SKINS.findIndex((s) => s.id === eq.skin) + 3) % 8].id, custom: i === 0 ? profile.custom : undefined, type: req.types[i] || "balance" })), seed: (Math.random() * 1e9) | 0 };
+      cfg = { ...base, mode: "local", players: req.names.map((n, i) => ({ name: n, kind: "human", av: i === 0 ? profile.av : "emo:" + avs[i], skin: i === 0 ? eq.skin : SKINS[(SKINS.findIndex((s) => s.id === eq.skin) + 3) % 8].id, custom: i === 0 ? profile.custom : undefined, type: req.types[i] || "balance", model: i === 0 ? eq.model : "lebah" })), seed: (Math.random() * 1e9) | 0 };
     } else if (req.kind === "practice") {
       cfg = { ...base, mode: "practice", players: [meP], seed: (Math.random() * 1e9) | 0, target: 1 };
     } else if (req.kind === "daily") {
       cfg = { ...base, mode: "daily", players: [meP], seed: dailySeed(), target: 1, gauntlet: dailyGauntlet() };
     } else {
       const s = req.start;
-      const players = s.players.map((o, i): Player => i === req.me ? meP : { name: o.name, kind: "remote", av: o.av, u: o.u, rating: o.r, skin: o.set, custom: o.cu || undefined, type: (o.ty as TopType) || "balance" });
+      const players = s.players.map((o, i): Player => i === req.me ? meP : { name: o.name, kind: "remote", av: o.av, u: o.u, rating: o.r, skin: o.set, custom: o.cu || undefined, type: (o.ty as TopType) || "balance", model: o.mo || "lebah" });
       cfg = { ...base, mode: "online", players, seed: s.seed, arenaSkin: s.arena, target: s.target || 3, me: req.me, send: (t, d, r) => session?.send(t, d, r) };
     }
     setPlayers(cfg.players); setTarget(cfg.target);
@@ -112,7 +112,7 @@ export default function Game({ req, session, onExit, onNext, onLobby, toast }: {
       const sec = Math.round(h.spinTime * 10) / 10;
       st.games++;
       const best = sec > st.bestSpin; if (best) st.bestSpin = sec;
-      const coins = Math.round(sec * 1.5), xp = Math.round(sec * 2 + 5);
+      const coins = Math.min(12, Math.round(sec * 0.25)), xp = Math.round(sec * 1.2 + 5);
       const lv = reward(xp, coins);
       r = { title: t("spinSec", { n: sec.toFixed(1) }), sub: best ? t("newRecord") : t("recordSec", { n: st.bestSpin.toFixed(1) }), win: null, coins, xp, levelUp: lv, ach, score: sec.toFixed(1), best };
     } else if (cfg.mode === "daily") {
@@ -121,14 +121,14 @@ export default function Game({ req, session, onExit, onNext, onLobby, toast }: {
       const k = todayKey(), dayBest = ko > (profile.daily.best[k] || 0);
       if (dayBest) { profile.daily.best[k] = ko; if (profile.name) postDay(k, profile.name, ko); }
       st.bestKo = Math.max(st.bestKo, ko);
-      const coins = 20 + ko * 25, xp = 20 + ko * 15;
+      const coins = 5 + ko * 6, xp = 15 + ko * 10;
       const lv = reward(xp, coins);
       r = { title: t("koN", { n: ko }), sub: dayBest ? t("dayRecord") : t("tryAgainScore"), win: null, coins, xp, levelUp: lv, ach, score: String(ko), best: dayBest };
     } else if (cfg.mode === "local") {
       st.games++;
-      const lv = reward(25, 10);
+      const lv = reward(20, 3);
       const w = cfg.players[h.winner];
-      r = { title: w ? t("winsN", { n: w.name }) : t("draw"), sub: h.scores.join(" – "), win: null, coins: 10, xp: 25, levelUp: lv, ach };
+      r = { title: w ? t("winsN", { n: w.name }) : t("draw"), sub: h.scores.join(" – "), win: null, coins: 3, xp: 20, levelUp: lv, ach };
     } else if (cfg.mode === "career") {
       const L = level!;
       const win = h.winner === 0;
@@ -138,7 +138,7 @@ export default function Game({ req, session, onExit, onNext, onLobby, toast }: {
       let stars = 0;
       if (win) stars = 1 + (my.outs > 0 ? 1 : 0) + (my.roundsLost === 0 ? 1 : 0);
       if (stars > prev) profile.stars[L.id] = stars;
-      const coins = win ? L.coins + (prev === 0 ? L.coins : 0) + (stars > prev ? (stars - prev) * 25 : 0) : 10;
+      const coins = win ? L.coins + (prev === 0 ? L.coins : 0) + (stars > prev ? (stars - prev) * 10 : 0) : 3;
       const xp = win ? 60 + L.world * 15 : 15;
       const lv = reward(xp, coins);
       r = { title: win ? t("youWin") : t("youLose"), sub: h.reason === "resign" ? t("r_resign") : h.scores.join(" – "), win, coins, xp, stars, prevStars: prev, levelUp: lv, ach };
@@ -159,7 +159,7 @@ export default function Game({ req, session, onExit, onNext, onLobby, toast }: {
         social.setRating(profile.rating);
         if (profile.name) postRank(seasonId(), { n: profile.name, r: profile.rating, w: profile.ranked.w, l: profile.ranked.l });
       }
-      const coins = win ? 40 + 20 * (cfg.players.length - 1) : 15, xp = win ? 60 + 20 * (cfg.players.length - 1) : 25;
+      const coins = win ? 22 + 8 * (cfg.players.length - 1) : 5, xp = win ? 60 + 20 * (cfg.players.length - 1) : 25;
       const lv = reward(xp, coins);
       const sub = h.reason === "left" ? (cfg.players.length > 2 ? t("othersLeft") : t("oppLeft")) : h.reason === "resign" ? (win ? t("resigned", { n: others[0]?.name || t("opponent") }) : t("r_resign")) : h.scores.join(" – ");
       r = { title: win ? t("youWin") : t("youLose"), sub, win, coins, xp, rating, levelUp: lv, ach };

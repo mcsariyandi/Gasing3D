@@ -15,8 +15,8 @@ export type Profile = {
   rating: number; ranked: { w: number; l: number }; bestRating: number;
   stats: Stats;
   stars: Record<string, number>;
-  owned: { skins: string[]; arenas: string[] };
-  equip: { skin: string; arena: string; type: TopType };
+  owned: { skins: string[]; arenas: string[]; models: string[] };
+  equip: { skin: string; arena: string; type: TopType; model: string };
   custom: Custom;
   ach: Record<string, number>;
   daily: { last: string; streak: number; best: Record<string, number> };
@@ -33,9 +33,9 @@ const defQuality = (): Quality => {
 
 function fresh(): Profile {
   return {
-    name: "", since: Date.now(), xp: 0, coins: 300, rating: 1000, ranked: { w: 0, l: 0 }, bestRating: 1000,
+    name: "", since: Date.now(), xp: 0, coins: 200, rating: 1000, ranked: { w: 0, l: 0 }, bestRating: 1000,
     stats: { games: 0, wins: 0, losses: 0, launches: 0, perfect: 0, outs: 0, spins: 0, hits: 0, roundsWon: 0, bestSpin: 0, bestKo: 0, aiWins: 0, pvpWins: 0, pvpGames: 0 },
-    stars: {}, owned: { skins: ["standar"], arenas: ["klasik"] }, equip: { skin: "standar", arena: "klasik", type: "balance" }, custom: { ...CUSTOM_DEFAULT }, ach: {},
+    stars: {}, owned: { skins: ["standar"], arenas: ["klasik"], models: ["lebah"] }, equip: { skin: "standar", arena: "klasik", type: "balance", model: "lebah" }, custom: { ...CUSTOM_DEFAULT }, ach: {},
     daily: { last: "", streak: 0, best: {} }, av: "", bio: "", cc: "",
     settings: { quality: defQuality(), sfx: 0.9, music: 0.35, musicSrc: "chill", vibrate: true, camAssist: true, hints: true, lang: detectLang() },
   };
@@ -49,7 +49,7 @@ function load(): Profile {
       return {
         ...d, ...o,
         ranked: { ...d.ranked, ...(o.ranked || {}) }, stats: { ...d.stats, ...(o.stats || {}) },
-        owned: { skins: Array.isArray(o.owned?.skins) ? o.owned.skins : d.owned.skins, arenas: Array.isArray(o.owned?.arenas) ? o.owned.arenas : d.owned.arenas },
+        owned: { skins: Array.isArray(o.owned?.skins) ? o.owned.skins : d.owned.skins, arenas: Array.isArray(o.owned?.arenas) ? o.owned.arenas : d.owned.arenas, models: Array.isArray(o.owned?.models) ? o.owned.models : d.owned.models },
         equip: { ...d.equip, ...(o.equip || {}) }, custom: { ...d.custom, ...(o.custom || {}) }, daily: { ...d.daily, ...(o.daily || {}), best: { ...(o.daily?.best || {}) } },
         settings: { ...d.settings, ...(o.settings || {}) }, stars: { ...(o.stars || {}) }, ach: { ...(o.ach || {}) },
       };
@@ -81,7 +81,7 @@ export function reward(xp: number, coins: number): number | null {
   profile.xp += Math.max(0, Math.round(xp));
   profile.coins += Math.max(0, Math.round(coins));
   const after = levelInfo().lv;
-  if (after > before) profile.coins += 100 * (after - before);
+  if (after > before) profile.coins += 40 * (after - before);
   save();
   return after > before ? after : null;
 }
@@ -102,7 +102,7 @@ export function elo(mine: number, opp: number, win: boolean, k = 32) {
 
 /* ---- tantangan harian & hadiah login ---- */
 export const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-export const DAILY_REWARD = [50, 75, 100, 125, 150, 200, 400];
+export const DAILY_REWARD = [20, 25, 30, 40, 50, 60, 100];
 /** hadiah login harian: null bila sudah diambil hari ini */
 export function checkDaily(): { day: number; coins: number } | null {
   const t = todayKey();
@@ -123,22 +123,23 @@ export function claimDaily() {
 
 /* ---- pencapaian ---- */
 export const ACHIEVEMENTS = ([
-  { id: "first_launch", coins: 50 },
-  { id: "first_win", coins: 100 },
-  { id: "perfect10", coins: 250 },
-  { id: "outs10", coins: 300 },
-  { id: "outs100", coins: 1500 },
-  { id: "hits500", coins: 500 },
-  { id: "spin40", coins: 400 },
-  { id: "ko5", coins: 500 },
-  { id: "pvp1", coins: 150 },
-  { id: "pvp10", coins: 600 },
-  { id: "world2", coins: 200 },
-  { id: "world5", coins: 2000 },
-  { id: "stars60", coins: 1000 },
-  { id: "gold", coins: 600 },
-  { id: "collector", coins: 500 },
-  { id: "legend", coins: 800 },
+  { id: "first_launch", coins: 20 },
+  { id: "first_win", coins: 40 },
+  { id: "perfect10", coins: 100 },
+  { id: "outs10", coins: 120 },
+  { id: "outs100", coins: 600 },
+  { id: "hits500", coins: 200 },
+  { id: "spin40", coins: 150 },
+  { id: "ko5", coins: 200 },
+  { id: "pvp1", coins: 60 },
+  { id: "pvp10", coins: 250 },
+  { id: "world2", coins: 80 },
+  { id: "world5", coins: 800 },
+  { id: "stars60", coins: 400 },
+  { id: "gold", coins: 250 },
+  { id: "collector", coins: 200 },
+  { id: "legend", coins: 300 },
+  { id: "models4", coins: 250 },
 ] as { id: string; coins: number }[]).map((a) => ({ ...a, get name() { return t("ach_" + a.id); }, get desc() { return t("achd_" + a.id); } }));
 /** periksa pencapaian; kembalikan yang baru terbuka */
 export function checkAch(): typeof ACHIEVEMENTS {
@@ -149,7 +150,7 @@ export function checkAch(): typeof ACHIEVEMENTS {
     first_launch: s.launches >= 1, first_win: s.wins >= 1, perfect10: s.perfect >= 10, outs10: s.outs >= 10, outs100: s.outs >= 100, hits500: s.hits >= 500,
     spin40: s.bestSpin >= 40, ko5: s.bestKo >= 5, pvp1: s.pvpWins >= 1, pvp10: s.pvpWins >= 10,
     world2: (profile.stars["1-6"] || 0) > 0, world5: (profile.stars["5-6"] || 0) > 0, stars60: stars >= 60,
-    gold: profile.bestRating >= 1250, collector: profile.owned.skins.length >= 8, legend: tierOwned(3),
+    gold: profile.bestRating >= 1250, collector: profile.owned.skins.length >= 8, legend: tierOwned(3), models4: profile.owned.models.length >= 4,
   };
   for (const a of ACHIEVEMENTS) if (ok[a.id] && !profile.ach[a.id]) { profile.ach[a.id] = Date.now(); profile.coins += a.coins; got.push(a); }
   if (got.length) save();

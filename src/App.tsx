@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import Game, { type GameReq, dailySeed } from "./Game";
 import { profile, save, onChange, levelInfo, tierOf, TIERS, checkDaily, claimDaily, DAILY_REWARD, ACHIEVEMENTS, todayKey } from "./game/store";
 import { LEVELS, WORLDS, unlocked } from "./game/levels";
-import { SKINS, ARENAS, TIER_COLORS, TIER_KEYS, PAINT, FINISHES, CUSTOM_PRICE, customSkin, skinById, fxList, type Skin, type ArenaSkin, type Tier } from "./game/skins";
+import { SKINS, ARENAS, TIER_COLORS, TIER_KEYS, PAINT, FINISHES, CUSTOM_PRICE, MODEL_INFO, modelInfo, customSkin, skinById, fxList, type Skin, type ArenaSkin, type Tier, type ModelInfo } from "./game/skins";
 import { topThumb, arenaThumb, LivePreview } from "./game/preview";
-import { TYPES, TYPE_IDS, type TopType } from "./game/engine";
+import { TYPE_IDS, statBars, modelById, type TopType } from "./game/engine";
 import { TYPE_ICON } from "./Game";
 import { social, searchPlayers, fetchRanks, fetchDay, seasonId, type Person, type Invite, type PubProfile, type RankEntry, type DayEntry } from "./game/social";
 import { claimNick, newRoomCode, cleanCode, Matchmaker } from "./game/net";
@@ -75,7 +75,7 @@ function useSocial() {
   return social;
 }
 
-function myOpp(): Opp { return { name: profile.name, u: social.me, r: profile.rating, av: profile.av.length < 24000 ? profile.av : "", set: profile.equip.skin, lv: levelInfo().lv, ty: profile.equip.type, cu: profile.equip.skin === "custom" ? profile.custom : null }; }
+function myOpp(): Opp { return { name: profile.name, u: social.me, r: profile.rating, av: profile.av.length < 24000 ? profile.av : "", set: profile.equip.skin, lv: levelInfo().lv, ty: profile.equip.type, mo: profile.equip.model, cu: profile.equip.skin === "custom" ? profile.custom : null }; }
 export function publishMe() {
   if (!profile.name) return;
   const s = profile.stats;
@@ -364,11 +364,11 @@ function Home({ go, play, update }: { go: (s: Screen) => void; play: (r: GameReq
 
       {/* gasing yang dipakai */}
       <button onClick={() => { sfx.click(); go("garage"); }} className="w-full panel rounded-3xl p-3 flex items-center gap-3 active:scale-[0.98] transition mb-3">
-        <AsyncImg make={() => topThumb(sk)} className="w-16 h-16 object-contain" />
+        <AsyncImg make={() => topThumb(sk, profile.equip.model, profile.equip.type)} className="w-16 h-16 object-contain" />
         <div className="flex-1 text-left min-w-0">
           <div className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: TIER_COLORS[sk.tier] }}>{t(TIER_KEYS[sk.tier])}</div>
           <div className="font-semibold truncate">{sk.name}</div>
-          <div className="text-xs text-mute">{TYPE_ICON[profile.equip.type]} {t("type_" + profile.equip.type)} · {ARENAS.find((a) => a.id === profile.equip.arena)?.name}</div>
+          <div className="text-xs text-mute">{modelInfo(profile.equip.model).name} · {TYPE_ICON[profile.equip.type]} {t("type_" + profile.equip.type)}</div>
         </div>
         <span className="text-xs text-honey-hi">{t("change")} ›</span>
       </button>
@@ -446,10 +446,11 @@ function Career({ back, play }: { back: () => void; play: (r: GameReq) => void }
             <div className="flex justify-center gap-1 mt-3">{[0, 1, 2, 3, 4].map((i) => <span key={i} className={cn("w-6 h-1.5 rounded-full", i < Math.ceil(L.skill * 5) ? "bg-honey" : "bg-white/10")} />)}</div>
             <div className="text-[11px] text-mute mt-1">{t("oppSkill")}</div>
             <div className="mt-3 flex items-center justify-center gap-3">
-              <AsyncImg make={() => topThumb(skinById(L.skin))} className="w-16 h-16 object-contain" />
-              <div className="text-left text-sm"><div>{TYPE_ICON[L.type]} {t("type_" + L.type)}</div><div className="text-[11px]" style={{ color: TIER_COLORS[skinById(L.skin).tier] }}>{skinById(L.skin).name}</div></div>
+              <AsyncImg make={() => topThumb(skinById(L.skin), L.model, L.type)} className="w-16 h-16 object-contain" />
+              <div className="text-left text-sm"><div>{TYPE_ICON[L.type]} {t("type_" + L.type)} · {modelInfo(L.model).name}</div><div className="text-[11px]" style={{ color: TIER_COLORS[skinById(L.skin).tier] }}>{skinById(L.skin).name}</div></div>
             </div>
-            <div className="mt-3 text-sm text-cream">{L.note}</div>
+            <div className="mt-2 text-[11px] text-mute">🏟️ {ARENAS.find((a) => a.id === L.arenaSkin)?.name}</div>
+            <div className="mt-1 text-sm text-cream">{L.note}</div>
             <div className="mt-2 text-[11px] text-mute">{t("typeTip_" + L.type)}</div>
             <div className="mt-3 text-[11px] text-mute">{t("starsRule")}</div>
             <div className="mt-2"><Stars n={profile.stars[L.id] || 0} size={24} /></div>
@@ -649,7 +650,7 @@ function Lobby({ s, copy, share, toast, leave }: { s: Session; copy: (t: string)
               <Avatar av={m.av} size={38} />
               <div className="flex-1 min-w-0">
                 <div className="font-semibold truncate">{m.name}{m.cid === s.myCid || (s.isHost && i === 0) ? t("youTag") : ""}</div>
-                <div className="text-[11px] text-mute">Lv {m.lv} · {TYPE_ICON[(m.ty as TopType) || "balance"]} {skinById(m.set, m.cu || undefined).name}{!m.on ? t("lostTag") : ""}</div>
+                <div className="text-[11px] text-mute">Lv {m.lv} · {TYPE_ICON[(m.ty as TopType) || "balance"]} {modelInfo(m.mo || "lebah").name} · {skinById(m.set, m.cu || undefined).name}{!m.on ? t("lostTag") : ""}</div>
               </div>
               {i === 0 ? <span className="text-xs text-honey-hi">{t("host")}</span>
                 : m.ready ? <span className="text-xs text-ok font-semibold">{t("ready")}</span>
@@ -791,7 +792,8 @@ function PlayerCard({ p, onClose, toast, invite }: { p: Person; onClose: () => v
 /* ================= Toko ================= */
 function Shop({ toast }: { toast: (m: string) => void }) {
   useProfile();
-  const [tab, setTab] = useState<"skins" | "arenas">("skins");
+  const [tab, setTab] = useState<"skins" | "models" | "arenas">("skins");
+  const [mview, setMview] = useState<ModelInfo | null>(null);
   const [tier, setTier] = useState<"all" | Tier>("all");
   const [view, setView] = useState<Skin | null>(null);
   const [aview, setAview] = useState<ArenaSkin | null>(null);
@@ -800,7 +802,7 @@ function Shop({ toast }: { toast: (m: string) => void }) {
   return (
     <>
       <Header title={t("shop")} right={<div className="glass rounded-full px-3 py-1.5"><Coins n={profile.coins} /></div>} />
-      <div className="px-4"><Seg value={tab} set={setTab} opts={[["skins", "🌀 " + t("tabSkins")], ["arenas", "🏟️ " + t("tabArenas")]]} /></div>
+      <div className="px-4"><Seg value={tab} set={setTab} opts={[["skins", "🎨 " + t("tabSkins")], ["models", "🌀 " + t("tabModels")], ["arenas", "🏟️ " + t("tabArenas")]]} /></div>
       <div className="px-4 mt-2 flex gap-1.5 overflow-x-auto no-scrollbar">
         {(["all", 0, 1, 2, 3, 4] as const).map((k) => (
           <button key={k} onClick={() => setTier(k)} className={cn("shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold border", tier === k ? "bg-white/10" : "border-transparent text-mute")} style={k !== "all" ? { color: TIER_COLORS[k], borderColor: tier === k ? TIER_COLORS[k] : "transparent" } : undefined}>
@@ -809,14 +811,27 @@ function Shop({ toast }: { toast: (m: string) => void }) {
         ))}
       </div>
       <div className="flex-1 min-h-0 scroll px-4 pb-6">
-        <p className="text-[11px] text-mute mt-3">{tab === "skins" ? t("shopNote") : t("shopArenaNote")}</p>
+        <p className="text-[11px] text-mute mt-3">{tab === "skins" ? t("shopNote") : tab === "models" ? t("shopModelNote") : t("shopArenaNote")}</p>
         <div className="grid grid-cols-2 gap-3 mt-3">
-          {tab === "skins" ? skins.map((it) => {
+          {tab === "models" ? MODEL_INFO.filter((m) => tier === "all" || m.tier === tier).map((m) => {
+            const owned = profile.owned.models.includes(m.id), eq = profile.equip.model === m.id;
+            return (
+              <button key={m.id} onClick={() => { sfx.click(); setMview(m); }} className={cn("panel rounded-2xl p-2 flex flex-col text-left", eq && "border-honey/60")}>
+                <AsyncImg make={() => topThumb(skinById("merah"), m.id, profile.equip.type)} className="w-full aspect-square object-contain" />
+                <div className="px-1 pt-1 flex-1">
+                  <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: TIER_COLORS[m.tier] }}>{t(TIER_KEYS[m.tier])}</div>
+                  <div className="font-semibold text-sm">{m.name}</div>
+                  <div className="text-[11px] text-mute leading-snug">{m.desc}</div>
+                </div>
+                <div className={cn("mt-2 rounded-xl py-1.5 text-center text-sm font-semibold", eq ? "bg-white/5 text-mute" : owned ? "btn-wood" : "btn-honey text-[#2a1606]")}>{eq ? t("inUse") : owned ? t("use") : <Coins n={m.price} className="!text-[#2a1606]" />}</div>
+              </button>
+            );
+          }) : tab === "skins" ? skins.map((it) => {
             const owned = profile.owned.skins.includes(it.id), eq = profile.equip.skin === it.id, fx = fxList(it);
             return (
               <button key={it.id} onClick={() => { sfx.click(); setView(it); }} className={cn("panel rounded-2xl p-2 flex flex-col text-left relative overflow-hidden", eq && "border-honey/60")}>
                 {it.tier >= 3 && <div className="absolute inset-0 pointer-events-none opacity-25" style={{ background: `radial-gradient(circle at 50% 30%, ${TIER_COLORS[it.tier]}, transparent 65%)` }} />}
-                <AsyncImg make={() => topThumb(it)} className={cn("w-full aspect-square object-contain", it.tier >= 3 && "tier-glow")} />
+                <AsyncImg make={() => topThumb(it, profile.equip.model, profile.equip.type)} className={cn("w-full aspect-square object-contain", it.tier >= 3 && "tier-glow")} />
                 <div className="px-1 pt-1 flex-1 relative">
                   <div className={cn("text-[10px] font-bold uppercase tracking-wider", it.tier === 4 && "holo-text")} style={it.tier < 4 ? { color: TIER_COLORS[it.tier] } : undefined}>{t(TIER_KEYS[it.tier])}</div>
                   <div className="font-semibold text-sm leading-tight">{it.name}</div>
@@ -846,6 +861,7 @@ function Shop({ toast }: { toast: (m: string) => void }) {
       </div>
       {view && <SkinModal s={view} onClose={() => setView(null)} toast={toast} />}
       {aview && <ArenaModal a={aview} onClose={() => setAview(null)} toast={toast} />}
+      {mview && <ModelModal m={mview} onClose={() => setMview(null)} toast={toast} />}
     </>
   );
 }
@@ -862,7 +878,7 @@ function buySkin(s: Skin, toast: (m: string) => void) {
 function SkinModal({ s, onClose, toast }: { s: Skin; onClose: () => void; toast: (m: string) => void }) {
   useProfile();
   const cv = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { const p = new LivePreview(cv.current!, s); return () => p.destroy(); }, [s]);
+  useEffect(() => { const p = new LivePreview(cv.current!, s, profile.equip.model, profile.equip.type); return () => p.destroy(); }, [s]);
   const owned = profile.owned.skins.includes(s.id), eq = profile.equip.skin === s.id, fx = fxList(s);
   return (
     <Modal onClose={onClose}>
@@ -905,15 +921,53 @@ function ArenaModal({ a, onClose, toast }: { a: ArenaSkin; onClose: () => void; 
   );
 }
 
-/* ================= Garasi: tipe gasing, koleksi, cat kustom ================= */
-const STAT_KEYS = [["st_power", (x: typeof TYPES.attack) => x.smash / 1.7], ["st_def", (x: typeof TYPES.attack) => x.def / 1.5], ["st_stam", (x: typeof TYPES.attack) => (1 / x.decay) / 1.65], ["st_weight", (x: typeof TYPES.attack) => x.mass / 1.4], ["st_move", (x: typeof TYPES.attack) => Math.max(0.08, x.grip)]] as const;
+function ModelModal({ m, onClose, toast }: { m: ModelInfo; onClose: () => void; toast: (m: string) => void }) {
+  useProfile();
+  const cv = useRef<HTMLCanvasElement>(null);
+  const sk = skinById(profile.equip.skin, profile.custom);
+  useEffect(() => { const p = new LivePreview(cv.current!, sk, m.id, profile.equip.type); return () => p.destroy(); }, [m.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const owned = profile.owned.models.includes(m.id), eq = profile.equip.model === m.id;
+  const b = modelById(m.id), st = statBars(profile.equip.type, m.id);
+  const act = () => {
+    if (owned) { profile.equip.model = m.id; save(); publishMe(); sfx.select(); toast(t("equipped", { n: m.name })); onClose(); return; }
+    if (profile.coins < m.price) { sfx.error(); toast(t("noCoins")); return; }
+    profile.coins -= m.price; profile.owned.models.push(m.id); profile.equip.model = m.id; save(); publishMe(); sfx.coin(); toast(t("bought", { n: m.name })); onClose();
+  };
+  return (
+    <Modal onClose={onClose}>
+      <div className="-mx-2 -mt-2 rounded-2xl overflow-hidden" style={{ background: `radial-gradient(circle at 50% 40%, ${TIER_COLORS[m.tier]}33, transparent 70%)` }}><canvas ref={cv} className="w-full h-[230px] block touch-none" /></div>
+      <div className="text-center mt-2">
+        <div className="text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: TIER_COLORS[m.tier] }}>{t(TIER_KEYS[m.tier])}</div>
+        <div className="font-display text-2xl font-bold">{m.name}</div>
+        <div className="text-sm text-mute mt-1">{m.desc}</div>
+        <div className="text-[11px] text-mute mt-2">{t("modelSpec", { r: (b.R * 2).toFixed(1), m: Math.round(b.mass * 32) })}</div>
+        <StatBars st={st} />
+        <Btn kind={eq ? "wood" : "honey"} disabled={eq} className="w-full mt-4" onClick={act}>{eq ? t("inUse") : owned ? t("use") : <span className="inline-flex items-center gap-2">{t("buy")} <Coins n={m.price} className="!text-[#2a1606]" /></span>}</Btn>
+        {!owned && profile.coins < m.price && <div className="text-[11px] text-bad mt-2">{t("needMore", { n: m.price - profile.coins })}</div>}
+      </div>
+    </Modal>
+  );
+}
+function StatBars({ st }: { st: ReturnType<typeof statBars> }) {
+  const rows: [string, number][] = [["st_power", st.power], ["st_def", st.def], ["st_stam", st.stam], ["st_weight", st.weight], ["st_move", st.move]];
+  return (
+    <div className="mt-2 grid gap-1.5 text-left">
+      {rows.map(([k, v]) => (
+        <div key={k} className="flex items-center gap-2"><span className="text-[11px] text-mute w-20">{t(k)}</span><div className="flex-1 h-1.5 rounded-full bg-black/40 overflow-hidden"><div className="h-full rounded-full bg-honey" style={{ width: `${Math.round(v * 100)}%` }} /></div></div>
+      ))}
+    </div>
+  );
+}
+
+/* ================= Garasi: model, tipe, koleksi, cat kustom ================= */
 function Garage({ toast, go }: { toast: (m: string) => void; go: (s: Screen) => void }) {
   useProfile();
   const cv = useRef<HTMLCanvasElement>(null);
   const sk = skinById(profile.equip.skin, profile.custom);
-  const key = sk.id + (sk.id === "custom" ? JSON.stringify(profile.custom) : "");
-  useEffect(() => { const p = new LivePreview(cv.current!, sk); return () => p.destroy(); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ty = profile.equip.type, st = TYPES[ty];
+  const key = sk.id + (sk.id === "custom" ? JSON.stringify(profile.custom) : "") + profile.equip.model + profile.equip.type;
+  useEffect(() => { const p = new LivePreview(cv.current!, sk, profile.equip.model, profile.equip.type); return () => p.destroy(); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ty = profile.equip.type, st = statBars(ty, profile.equip.model);
+  const models = MODEL_INFO.filter((m) => profile.owned.models.includes(m.id));
   const owned = [...SKINS, customSkin(profile.custom)].filter((s) => profile.owned.skins.includes(s.id));
   const hasCustom = profile.owned.skins.includes("custom");
   const setPaint = (part: "ring" | "disk" | "base" | "cap", c: string) => { profile.custom = { ...profile.custom, [part]: c }; save(); };
@@ -932,6 +986,16 @@ function Garage({ toast, go }: { toast: (m: string) => void; go: (s: Screen) => 
           </div>
         </div>
 
+        <h3 className="font-display text-lg font-bold mt-4 mb-2">{t("chooseModel")}</h3>
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          {models.map((m) => (
+            <button key={m.id} onClick={() => { sfx.select(); profile.equip.model = m.id; save(); publishMe(); }} className={cn("shrink-0 w-[84px] rounded-2xl p-1.5 text-center", profile.equip.model === m.id ? "bg-honey/20 border border-honey/60" : "panel")}>
+              <AsyncImg make={() => topThumb(sk, m.id, ty)} className="w-full aspect-square object-contain" />
+              <div className="text-[10px] truncate" style={{ color: TIER_COLORS[m.tier] }}>{m.name}</div>
+            </button>
+          ))}
+          <button onClick={() => go("shop")} className="shrink-0 w-[84px] rounded-2xl p-1.5 text-center panel text-mute text-xs grid place-items-center">🛒<br />{t("moreModels")}</button>
+        </div>
         <h3 className="font-display text-lg font-bold mt-4 mb-2">{t("chooseType")}</h3>
         <div className="grid grid-cols-4 gap-2">
           {TYPE_IDS.map((x) => (
@@ -942,11 +1006,7 @@ function Garage({ toast, go }: { toast: (m: string) => void; go: (s: Screen) => 
         </div>
         <div className="panel rounded-2xl p-3 mt-2">
           <div className="text-xs text-cream/85 leading-snug">{t("typed_" + ty)}</div>
-          <div className="mt-2 grid gap-1.5">
-            {STAT_KEYS.map(([k, f]) => (
-              <div key={k} className="flex items-center gap-2"><span className="text-[11px] text-mute w-20">{t(k)}</span><div className="flex-1 h-1.5 rounded-full bg-black/40 overflow-hidden"><div className="h-full rounded-full bg-honey" style={{ width: `${Math.min(100, f(st) * 100)}%` }} /></div></div>
-            ))}
-          </div>
+          <StatBars st={st} />
           <div className="text-[11px] text-honey-hi/90 mt-2">✨ {t("sp_" + ty)}: {t("spd_" + ty)}</div>
           <div className="text-[10px] text-mute mt-1">{t("rps")}</div>
         </div>
@@ -955,7 +1015,7 @@ function Garage({ toast, go }: { toast: (m: string) => void; go: (s: Screen) => 
         <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
           {owned.map((s) => (
             <button key={s.id} onClick={() => { sfx.select(); profile.equip.skin = s.id; save(); publishMe(); }} className={cn("shrink-0 w-[84px] rounded-2xl p-1.5 text-center", profile.equip.skin === s.id ? "bg-honey/20 border border-honey/60" : "panel")}>
-              <AsyncImg make={() => topThumb(s)} className="w-full aspect-square object-contain" />
+              <AsyncImg make={() => topThumb(s, profile.equip.model, ty)} className="w-full aspect-square object-contain" />
               <div className="text-[10px] truncate" style={{ color: TIER_COLORS[s.tier] }}>{s.name}</div>
             </button>
           ))}

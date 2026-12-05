@@ -2,9 +2,9 @@
    bayangan kontak, buram putaran, jejak, aura, percikan, dan kamera orbit yang nyaman untuk layar portrait. */
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { ARENA_R, POCKETS, bowlY, type Arena, type Engine, type Top } from "./engine";
+import { ARENA_R, pocketAngles, bowlY, ringCenter, type Arena, type Engine, type TopType } from "./engine";
 import { arenaById, makeMat, shaderTime, type Skin, type ArenaSkin } from "./skins";
-import { buildTop, loadTopGeometry, RING_Y, type TopMesh } from "./model";
+import { buildTop, getTopGeometry, RING_Y, type TopMesh } from "./model";
 import { Particles, Trail, Bolts, Rings, emitAura, sparks, softDot, pillar } from "./fx";
 
 export type Quality = "high" | "med" | "low";
@@ -81,11 +81,13 @@ export class View {
     center.rotation.x = -Math.PI / 2; center.position.y = 0.03; center.receiveShadow = true; g.add(center);
     // dinding dengan 3 celah
     const wallTop = bowlY(R, A) + WALL_H, rimMat = makeMat(sk.rim, this.low);
-    const pw = A.pockets ? A.pocketW : 0;
+    const POCKETS = pocketAngles(A);
+    const pw = POCKETS.length ? A.pocketW : 0;
     const segs: [number, number][] = [];
     if (pw > 0) {
       const sorted = [...POCKETS].sort((a, b) => a - b);
-      for (let i = 0; i < 3; i++) { const a0 = sorted[i] + pw, a1 = (i < 2 ? sorted[i + 1] : sorted[0] + Math.PI * 2) - pw; segs.push([a0, a1]); }
+      const n = sorted.length;
+      for (let i = 0; i < n; i++) { const a0 = sorted[i] + pw, a1 = (i < n - 1 ? sorted[i + 1] : sorted[0] + Math.PI * 2) - pw; segs.push([a0, a1]); }
     } else segs.push([0, Math.PI * 2]);
     for (const [a0, a1] of segs) {
       const shape = new THREE.Shape(); // penampang dinding (r, y)
@@ -110,7 +112,7 @@ export class View {
     if (sk.neon) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(R + RIM_W + 0.5, 0.18, 8, 160), new THREE.MeshBasicMaterial({ color: new THREE.Color(sk.neon).multiplyScalar(2.2) }));
       ring.rotation.x = Math.PI / 2; ring.position.y = wallTop - 0.9; g.add(ring);
-      const ring2 = ring.clone(); ring2.material = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ff2fd6").multiplyScalar(2) }); ring2.scale.setScalar((R + 0.2) / (R + RIM_W + 0.5)); ring2.position.y = wallTop + 0.05; g.add(ring2);
+      const ring2 = ring.clone(); ring2.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(sk.id === "neon" ? "#ff2fd6" : sk.neon).multiplyScalar(2) }); ring2.scale.setScalar((R + 0.2) / (R + RIM_W + 0.5)); ring2.position.y = wallTop + 0.05; g.add(ring2);
     }
   }
 
@@ -131,11 +133,11 @@ export class View {
   }
 
   /* ---------------- gasing ---------------- */
-  async addTops(skins: Skin[]) {
-    const geo = await loadTopGeometry();
+  async addTops(skins: Skin[], models: string[] = [], types: TopType[] = []) {
+    const geos = await Promise.all(skins.map((_, i) => getTopGeometry(models[i] || "lebah", types[i] || "balance")));
     const shadowTex = softDot();
     skins.forEach((s, i) => {
-      const tm = buildTop(geo, s, this.low, this.quality === "high");
+      const tm = buildTop(geos[i], s, this.low, this.quality === "high", models[i] || "lebah");
       const shadow = new THREE.Mesh(new THREE.CircleGeometry(4.2, 32), new THREE.MeshBasicMaterial({ map: shadowTex, color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false }));
       shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = 2;
       let glow: THREE.Mesh | null = null;
@@ -170,25 +172,30 @@ export class View {
       const r = Math.hypot(t.x, t.z), gy = t.state === "out" ? bowlY(ARENA_R, this.arenaCfg) : bowlY(Math.min(r, ARENA_R), this.arenaCfg);
       const y = gy + t.y;
       v.tm.root.position.set(t.x, y, t.z);
-      // miring: goyang (presesi) atau jatuh
-      let tiltA = t.wob * 0.36, dir = t.phi;
-      if (t.state === "down") { v.fall = Math.min(1, v.fall + dt * 3.2); tiltA = 0.36 * t.wob + (1.18 - 0.36 * t.wob) * easeOutBounce(v.fall); dir = t.fallDir; }
-      else if (t.state === "out") { tiltA = Math.min(1.4, t.outT * 2.5); dir = Math.atan2(t.vz, t.vx); v.fall = 0; }
-      else v.fall = 0;
-      const ax = new THREE.Vector3(Math.sin(dir), 0, -Math.cos(dir));
-      v.tm.tilt.quaternion.setFromAxisAngle(ax, tiltA);
-      // gasing miring berputar di ujungnya: angkat sedikit supaya tepi cincin tetap di atas lantai (tidak tenggelam)
-      if (t.state === "down" || t.state === "out") { const a = Math.min(tiltA, 1.45); v.tm.tilt.position.y = Math.max(0, 3.05 * Math.sin(a) - RING_Y * Math.cos(a)) + 0.05; }
-      else v.tm.tilt.position.y = 0;
+      // sumbu miring langsung dari fisika (presesi, goyang, jatuh)
+      let a = Math.hypot(t.tx, t.tz), dx = a > 1e-5 ? t.tx / a : 1, dz = a > 1e-5 ? t.tz / a : 0;
+      if (t.state === "out") { a = Math.min(1.4, a + t.outT * 2.5); const sp = Math.hypot(t.vx, t.vz) || 1; dx = t.vx / sp; dz = t.vz / sp; }
+      a = Math.min(a, 1.4);
+      v.tm.tilt.quaternion.setFromAxisAngle(new THREE.Vector3(dz, 0, -dx), a);
+      // gasing berputar di ujungnya: angkat bila tepi cincin akan menembus lantai
+      v.tm.tilt.position.y = Math.max(0, v.tm.R * 0.98 * Math.sin(a) - v.tm.h * Math.cos(a) + 0.35 * Math.sin(a));
       v.tm.spin.rotation.y = -t.spin;
-      const frac = t.state === "spin" ? Math.min(1, t.w / 650) : t.state === "down" ? Math.max(0, 0.2 - v.fall * 0.2) : 0.2;
+      const frac = t.state === "spin" ? Math.min(1, t.w / 650) : t.state === "down" ? Math.max(0, Math.min(0.2, t.w / 900)) : 0.2;
       (v.tm.blur.material as THREE.MeshBasicMaterial).opacity = Math.max(0, (frac - 0.15) * 0.62);
-      v.shadow.position.set(t.x + 0.6, gy + 0.06, t.z + 0.4);
+      const [cx, cz] = ringCenter(t);
+      v.shadow.position.set(cx + 0.6, gy + 0.06, cz + 0.4);
+      v.shadow.scale.setScalar(1 + Math.min(0.35, a * 0.3));
       (v.shadow.material as THREE.MeshBasicMaterial).opacity = 0.55 * Math.max(0.2, 1 - t.y / 6);
       v.marker.position.set(t.x, gy + 0.08, t.z); (v.marker.material as THREE.MeshBasicMaterial).opacity = 0.75;
-      if (v.glow) { v.glow.position.set(t.x, gy + 0.08, t.z); (v.glow.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.32 * frac; }
-      P.set(t.x, y + RING_Y, t.z); V.set(t.vx, 0, t.vz);
-      if (v.trail) { v.trail.mesh.visible = t.state === "spin"; v.trail.push(new THREE.Vector3(t.x, y + RING_Y - 0.2, t.z), Math.min(1, frac * 1.3)); }
+      if (v.glow) { v.glow.position.set(cx, gy + 0.08, cz); (v.glow.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.32 * frac; }
+      const ry = y + v.tm.h * Math.cos(Math.min(a, 1.4)) + v.tm.tilt.position.y;
+      P.set(cx, ry, cz); V.set(t.vx, 0, t.vz);
+      if (v.trail) { v.trail.mesh.visible = t.state === "spin"; v.trail.push(new THREE.Vector3(cx, ry - 0.2, cz), Math.min(1, frac * 1.3)); }
+      // cincin menggesek lantai saat hampir jatuh: percikan
+      if (t.state === "spin" && t.scrape > 0.1 && Math.random() < dt * 40 * t.scrape) {
+        const ex = cx + dx * v.tm.R * 0.9, ez = cz + dz * v.tm.R * 0.9;
+        for (let k = 0; k < 3; k++) { const q = Math.random() * 6.28; this.hitPs.add({ x: ex, y: gy + 0.2, z: ez, vx: Math.cos(q) * 30 - dz * 40, vy: 8 + Math.random() * 14, vz: Math.sin(q) * 30 + dx * 40, max: 0.25, size: 0.6, r: 1, g: 0.8, b: 0.5, grav: 140, drag: 2 }); }
+      }
       if (t.state === "spin" && v.skin.fx.aura) {
         const lvl = frac + (t.sp > 0 ? 0.8 : 0);
         emitAura(this.ps, v.skin.fx.aura === "bolt" ? "bolt" : v.skin.fx.aura, v.skin.fx.auraColor || "#ffffff", P, V, lvl, dt * (this.low ? 0.5 : 1), v.acc);
@@ -208,7 +215,7 @@ export class View {
 
   /** efek peristiwa fisika */
   burst(kind: "hit" | "wall" | "launch" | "out" | "special" | "down", x: number, z: number, s: number, color = "#ffd59a", big = false) {
-    const y = bowlY(Math.min(Math.hypot(x, z), ARENA_R), this.arenaCfg) + RING_Y;
+    const y = bowlY(Math.min(Math.hypot(x, z), ARENA_R), this.arenaCfg) + RING_Y; // RING_Y: tinggi cincin rata-rata
     if (kind === "hit") { sparks(this.hitPs, x, y, z, s, color); if (s > 90) { this.rings.add(x, y - 1.5, z, color, 1, 7 + s * 0.02, 0.35); this.shake = Math.min(1, this.shake + s / 260); } }
     else if (kind === "wall") sparks(this.hitPs, x, y - 1, z, s * 0.5, "#ffd9a0");
     else if (kind === "launch") { this.rings.add(x, y - 3, z, color, 1, big ? 22 : 8, big ? 0.8 : 0.45); if (big) { this.rings.add(x, y - 2.5, z, "#ffffff", 1, 14, 0.6); for (let i = 0; i < 50; i++) { const a = Math.random() * 6.28, sp = 30 + Math.random() * 50; const c = new THREE.Color(color); this.ps.add({ x, y, z, vx: Math.cos(a) * sp, vy: 10 + Math.random() * 25, vz: Math.sin(a) * sp, max: 0.6 + Math.random() * 0.4, size: 1.4, r: c.r, g: c.g, b: c.b, drag: 2.2, grav: 20 }); } } }
